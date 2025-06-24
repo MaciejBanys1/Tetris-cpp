@@ -5,7 +5,8 @@
 #include <vector>
 #include <fstream>
 #include <chrono>
-#include <future>        // async/future
+#include <future>
+
 #include "board.h"
 #include "utils.h"
 
@@ -25,10 +26,14 @@ int main() {
     GameState state = GameState::MENU;
     int menuIndex = 0;
     auto last = std::chrono::high_resolution_clock::now();
-    const char* menuItems[] = { "GRAJ","STEROWANIE","LEADERBOARD","WYJDZ" };
+
+    const char* menuItems[] = { "GRAJ", "STEROWANIE", "LEADERBOARD", "WYJDZ" };
     const int menuCount = 4;
 
-    std::future<std::vector<std::pair<std::string, int>>> asyncScores;
+    // leaderboard future
+    std::future<std::vector<std::pair<std::string, int>>> futureTop;
+    std::vector<std::pair<std::string, int>> topScores;
+    bool loadingStarted = false;
 
     while (!WindowShouldClose()) {
         auto now = std::chrono::high_resolution_clock::now();
@@ -45,19 +50,14 @@ int main() {
                 Color col = (i == menuIndex) ? YELLOW : GRAY;
                 DrawText(menuItems[i], SCREEN_WIDTH / 2 - MeasureText(menuItems[i], 30) / 2, 180 + i * 50, 30, col);
             }
+
             if (IsKeyPressed(KEY_UP)) menuIndex = (menuIndex - 1 + menuCount) % menuCount;
             if (IsKeyPressed(KEY_DOWN)) menuIndex = (menuIndex + 1) % menuCount;
             if (IsKeyPressed(KEY_ENTER)) {
                 switch (menuIndex) {
                 case 0: state = GameState::NAME_INPUT; nick.clear(); nameTaken = false; break;
                 case 1: state = GameState::CONTROLS; break;
-                case 2: {
-                    asyncScores = std::async(std::launch::async, []() {
-                        return LoadTopScores("scores.txt");
-                        });
-                    state = GameState::LEADERBOARD;
-                    break;
-                }
+                case 2: state = GameState::LEADERBOARD; topScores.clear(); loadingStarted = false; break;
                 case 3: state = GameState::EXIT; break;
                 }
             }
@@ -74,7 +74,7 @@ int main() {
 
             if (IsKeyPressed(KEY_ENTER) && std::regex_match(nick, re)) {
                 auto all = LoadTopScores("scores.txt", 1000);
-                nameTaken = std::ranges::any_of(all, [&](auto& p) { return p.first == nick; });
+                nameTaken = std::ranges::any_of(all, [&](const auto& p) { return p.first == nick; });
                 if (!nameTaken) state = GameState::GAME;
             }
 
@@ -108,19 +108,34 @@ int main() {
         }
 
         case GameState::LEADERBOARD: {
-            if (asyncScores.valid() && asyncScores.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-                auto top = asyncScores.get();
-                DrawText("TOP 10 WYNIKOW:", SCREEN_WIDTH / 2 - 150, 80, 30, WHITE);
-                for (size_t i = 0; i < top.size(); ++i) {
-                    std::string line = std::to_string(i + 1) + ". " + top[i].first + " - " + std::to_string(top[i].second);
-                    DrawText(line.c_str(), SCREEN_WIDTH / 2 - 120, 130 + i * 30, 20, GRAY);
+            DrawText("TOP 10 WYNIKOW:", SCREEN_WIDTH / 2 - 150, 80, 30, WHITE);
+
+            if (!loadingStarted) {
+                futureTop = std::async(std::launch::async, LoadTopScores, "scores.txt", 10);
+
+                loadingStarted = true;
+            }
+
+            if (futureTop.valid() && futureTop.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready) {
+                topScores = futureTop.get();
+            }
+
+            if (!topScores.empty()) {
+                for (size_t i = 0; i < topScores.size(); ++i) {
+                    std::string line = std::to_string(i + 1) + ". " + topScores[i].first + " - " + std::to_string(topScores[i].second);
+                    DrawText(line.c_str(), SCREEN_WIDTH / 2 - 120, 130 + static_cast<int>(i) * 30, 20, GRAY);
                 }
             }
             else {
-                DrawText("Ladowanie wynikow...", SCREEN_WIDTH / 2 - 100, 150, 20, GRAY);
+                DrawText("Ladowanie wynikow...", SCREEN_WIDTH / 2 - 110, 130, 20, GRAY);
             }
 
-            if (DrawBackButton()) state = GameState::MENU;
+            if (DrawBackButton()) {
+                state = GameState::MENU;
+                loadingStarted = false;
+                topScores.clear();
+            }
+
             break;
         }
 
