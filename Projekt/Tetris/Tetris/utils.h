@@ -4,14 +4,14 @@
 #include <fstream>
 #include <algorithm>
 #include <ranges>
-#include <filesystem>  // ✅ użycie std::filesystem
+#include <filesystem>  
 #include <raylib.h>
 
-// Funkcja wczytująca top N wyników z pliku tekstowego
+
 inline std::vector<std::pair<std::string, int>> LoadTopScores(const std::string& filename, int topN = 10) {
     std::vector<std::pair<std::string, int>> scores;
 
-    // ✅ Sprawdzenie czy plik istnieje
+    
     if (!std::filesystem::exists(filename))
         return scores;
 
@@ -33,7 +33,7 @@ inline std::vector<std::pair<std::string, int>> LoadTopScores(const std::string&
     return scores;
 }
 
-// Dopisuje nowy wynik do pliku
+
 inline void SaveScore(const std::string& filename, const std::string& name, int score) {
     std::ofstream fout(filename, std::ios::app);
     if (fout.is_open()) {
@@ -41,7 +41,7 @@ inline void SaveScore(const std::string& filename, const std::string& name, int 
     }
 }
 
-// Rysuje przycisk "POWRÓT" i zwraca true, jeśli został kliknięty
+
 inline bool DrawBackButton() {
     int btnWidth = 150;
     int btnHeight = 40;

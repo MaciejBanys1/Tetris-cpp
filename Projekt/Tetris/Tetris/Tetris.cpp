@@ -30,7 +30,7 @@ int main() {
     const char* menuItems[] = { "GRAJ", "STEROWANIE", "LEADERBOARD", "WYJDZ" };
     const int menuCount = 4;
 
-    // leaderboard future
+   
     std::future<std::vector<std::pair<std::string, int>>> futureTop;
     std::vector<std::pair<std::string, int>> topScores;
     bool loadingStarted = false;
