@@ -6,7 +6,7 @@
 
 class Board {
 public:
-    Board();
+    Board();    
     void reset();
     void update(float dt, const std::string& nick);
     void draw(const std::string& nick) const;
